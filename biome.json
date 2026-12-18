@@ -1,12 +1,12 @@
 {
 	"$schema": "https://biomejs.dev/schemas/2.2.5/schema.json",
 	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-	"files": { "ignoreUnknown": false },
+	"files": { "ignoreUnknown": false, "includes": ["**", "!src/components/liquid-glass/**"] },
 	"formatter": { "enabled": true, "indentStyle": "tab" },
 	"linter": {
 		"enabled": true,
 		"rules": { "recommended": false },
-		"includes": ["**", "!dist", "!src/routeTree.gen.ts"]
+		"includes": ["**", "!dist", "!src/routeTree.gen.ts", "!src/components/liquid-glass/**"]
 	},
 	"javascript": {
 		"formatter": {

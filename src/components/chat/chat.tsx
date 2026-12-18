@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { getConversationHistory, sendMessageToBot, type ChatMessage } from './service/chat-service';
 import { Button } from '../ui/button';
-import { Card, CardHeader } from '../ui/card';
+import { CardHeader } from '../ui/card';
 import { IoChatboxEllipses, IoReloadOutline, IoRemoveOutline, IoSend } from "react-icons/io5";
 import { LoadingChat } from '@/svgs/loading-chat';
 import cv_json from '@/static/cv.json';
@@ -10,6 +10,8 @@ import { convertActionToCardIndices } from '@/lib/card-index';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { MessageBubble } from './message-bubble';
 import { useTheme } from '@/hooks/use-theme';
+import { GlassCard } from '@/components/liquid-glass/glass-card';
+import { followGlass } from '@/components/liquid-glass/glass-layer';
 
 
 export type Message = ChatMessage;
@@ -78,9 +80,10 @@ const saveConversationIndex = (conversationIndex: number) => {
 
 interface ChatProps {
   onSkillsHighlighted: (skills: string[]) => void;
+  onOpenChange?: (open: boolean) => void;
 }
 
-const Chat = ({ onSkillsHighlighted }: ChatProps) => {
+const Chat = ({ onSkillsHighlighted, onOpenChange }: ChatProps) => {
   const [initialConversation] = useState(readConversationState);
   const visitorIdRef = useRef<string | null>(initialConversation.sessionId);
   const [conversationIndex, setConversationIndex] = useState(initialConversation.conversationIndex);
@@ -94,11 +97,18 @@ const Chat = ({ onSkillsHighlighted }: ChatProps) => {
   const [initialHistoryLoading, setInitialHistoryLoading] = useState(Boolean(initialConversation.sessionId));
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const launcherButtonRef = useRef<HTMLButtonElement>(null);
+  const hostRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const resizeStartRef = useRef<{ pointerId: number; startY: number; startHeight: number } | null>(null);
   const { setOpenedCards } = useCardState();
-  const { setTheme, setGlassEnabled, setPageColors, glassEnabled, revertPageColors } = useTheme();
+  const { setTheme, setGlassEnabled, setPageColors, revertPageColors } = useTheme();
 
+  useEffect(() => {
+    onOpenChange?.(isOpen);
+    if (hostRef.current) followGlass(hostRef.current, 0.4);
+  }, [isOpen, onOpenChange]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll must re-run on new messages/loading
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
@@ -136,7 +146,7 @@ const Chat = ({ onSkillsHighlighted }: ChatProps) => {
     };
   }, [conversationIndex]);
 
-  const toggleOpen = () => setIsOpen(!isOpen);
+  const toggleOpen = () => setIsOpen((current) => !current);
 
   const sendMessage = async () => {
     if (!input.trim() || loading || historyLoading) return;
@@ -201,153 +211,145 @@ const Chat = ({ onSkillsHighlighted }: ChatProps) => {
     onSkillsHighlighted([]);
   };
 
-  return (
-    <div className={`chat-shell z-40 ${isOpen ? "chat-shell--open" : ""}`}>
-      <div
-        inert={isOpen}
-        className="chat-shell__launcher"
-      >
-        <Tooltip open={isLauncherHovered}>
-          <TooltipContent className="z-[200]">Open Chat</TooltipContent>
-          <TooltipTrigger asChild>
-            <Button
-              onClick={toggleOpen}
-              onMouseEnter={() => setIsLauncherHovered(true)}
-              onMouseLeave={() => setIsLauncherHovered(false)}
-              variant="secondary"
-              size="icon"
-              ref={launcherButtonRef}
-              aria-label="Open chat"
-              className="glass-gradient-border glass-surface glass-button bg-transparent drop-shadow-lg dark:drop-shadow-lg/60 w-14 h-14 rounded-full"
-            >
-              <IoChatboxEllipses className="size-6" />
-            </Button>
-          </TooltipTrigger>
-        </Tooltip>
-      </div>
-      <Card
-        inert={!isOpen}
-        className="chat-shell__panel glass-gradient-border glass-surface border-transparent bg-transparent shadow-lg flex flex-col"
-      >
-          {glassEnabled && (
-            <div
-              aria-hidden="true"
-              className="header-glass__backdrop header-glass__backdrop--surface"
-            />
-          )}
-          <div className="chat-shell__content flex min-h-0 flex-1 flex-col">
-          <CardHeader className="flex flex-row justify-between items-center p-2 pl-4 border-b border-gray-300 dark:border-gray-600">
-            <h3 className="text-lg font-semibold m-0">Chat</h3>
-            <div className="flex items-center gap-1">
-              <Tooltip>
-                <TooltipContent>Start a new chat</TooltipContent>
-                <TooltipTrigger asChild>
-                  <Button
-                    onClick={startNewChat}
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Start a new chat"
-                    disabled={loading || historyLoading || !messages.some((message) => message.role === 'user')}
-                    className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 disabled:text-gray-300 dark:disabled:text-gray-600"
-                  >
-                    <IoReloadOutline />
-                  </Button>
-                </TooltipTrigger>
-              </Tooltip>
+  const panelBody = (
+    <div className="flex h-full min-h-0 flex-1 flex-col">
+      <CardHeader className="flex flex-row justify-between items-center p-2 pl-4 border-b border-gray-300 dark:border-gray-600">
+        <h3 className="text-lg font-semibold m-0">Chat</h3>
+        <div className="flex items-center gap-1">
+          <Tooltip>
+            <TooltipContent>Start a new chat</TooltipContent>
+            <TooltipTrigger asChild>
               <Button
-                onClick={toggleOpen}
+                onClick={startNewChat}
                 variant="ghost"
                 size="icon"
-                aria-label="Close chat"
-                className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                aria-label="Start a new chat"
+                disabled={loading || historyLoading || !messages.some((message) => message.role === 'user')}
+                className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 disabled:text-gray-300 dark:disabled:text-gray-600"
               >
-                <IoRemoveOutline />
+                <IoReloadOutline />
               </Button>
-            </div>
-          </CardHeader>
-          <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y p-2 space-y-2">
-            {initialHistoryLoading ? (
+            </TooltipTrigger>
+          </Tooltip>
+          <Button
+            onClick={toggleOpen}
+            variant="ghost"
+            size="icon"
+            aria-label="Close chat"
+            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+          >
+            <IoRemoveOutline />
+          </Button>
+        </div>
+      </CardHeader>
+      <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y p-2 space-y-2">
+        {initialHistoryLoading ? (
+          <div className="flex justify-start">
+            <LoadingChat />
+          </div>
+        ) : (
+          <>
+            {messages.map((msg, messageIndex) => (
+              <MessageBubble key={`${conversationIndex}-${messageIndex}`} message={msg} allowedLinks={allowedChatLinks} />
+            ))}
+            {loading && (
               <div className="flex justify-start">
-                <LoadingChat />
+                  <LoadingChat />
               </div>
-            ) : (
-              <>
-                {messages.map((msg, messageIndex) => (
-                  <MessageBubble key={`${conversationIndex}-${messageIndex}`} message={msg} allowedLinks={allowedChatLinks} />
-                ))}
-                {loading && (
-                  <div className="flex justify-start">
-                      <LoadingChat />
-                  </div>
-                )}
-              </>
             )}
-            <div ref={messagesEndRef} />
-          </div>
-          <div className="relative p-2 border-t border-gray-300 dark:border-gray-600 flex items-end">
-            <div
-              role="separator"
-              aria-orientation="horizontal"
-              aria-label="Resize message input"
-              tabIndex={0}
-              className="absolute inset-x-0 top-0 z-10 h-2 cursor-ns-resize touch-none focus-visible:outline-1 focus-visible:outline-accent"
-              onPointerDown={(event) => {
-                const textarea = textareaRef.current;
-                if (!textarea) return;
-                event.preventDefault();
-                event.currentTarget.setPointerCapture(event.pointerId);
-                resizeStartRef.current = {
-                  pointerId: event.pointerId,
-                  startY: event.clientY,
-                  startHeight: textarea.getBoundingClientRect().height,
-                };
-                setTextareaHeight(textarea.getBoundingClientRect().height);
-              }}
-              onPointerMove={(event) => {
-                const resizeStart = resizeStartRef.current;
-                if (!resizeStart || resizeStart.pointerId !== event.pointerId) return;
-                setTextareaHeight(Math.max(72, resizeStart.startHeight + resizeStart.startY - event.clientY));
-              }}
-              onPointerUp={(event) => {
-                if (resizeStartRef.current?.pointerId === event.pointerId) resizeStartRef.current = null;
-              }}
-              onPointerCancel={(event) => {
-                if (resizeStartRef.current?.pointerId === event.pointerId) resizeStartRef.current = null;
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-                event.preventDefault();
-                const currentHeight = textareaHeight ?? textareaRef.current?.getBoundingClientRect().height ?? 84;
-                setTextareaHeight(Math.max(72, currentHeight + (event.key === 'ArrowUp' ? 16 : -16)));
-              }}
-            />
-            <textarea
-              ref={textareaRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
-                e.preventDefault();
-                sendMessage();
-              }}
-              className="flex-1 resize-none p-1.5 text-gray-900 dark:text-gray-100 h-full max-h-[calc(80dvh-12rem)] rounded-md focus:outline-accent/50 focus:outline-1"
-              style={textareaHeight === null ? undefined : { height: textareaHeight }}
-              placeholder="Ask me something"
-              disabled={loading || historyLoading}
-              rows={3}
-            />
-            <Button
-              onClick={sendMessage}
-              size="icon"
-              className="ml-2 text-white px-4 py-2 rounded-md disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500 dark:disabled:bg-gray-700 dark:disabled:text-gray-400 transition-colors"
-              disabled={loading || historyLoading || !input.trim()}
-            >
-              <IoSend />
-            </Button>
-          </div>
-          </div>
-      </Card>
+          </>
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+      <div className="relative p-2 border-t border-gray-300 dark:border-gray-600 flex items-end">
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize message input"
+          tabIndex={0}
+          className="absolute inset-x-0 top-0 z-10 h-2 cursor-ns-resize touch-none focus-visible:outline-1 focus-visible:outline-accent"
+          onPointerDown={(event) => {
+            const textarea = textareaRef.current;
+            if (!textarea) return;
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            resizeStartRef.current = {
+              pointerId: event.pointerId,
+              startY: event.clientY,
+              startHeight: textarea.getBoundingClientRect().height,
+            };
+            setTextareaHeight(textarea.getBoundingClientRect().height);
+          }}
+          onPointerMove={(event) => {
+            const resizeStart = resizeStartRef.current;
+            if (!resizeStart || resizeStart.pointerId !== event.pointerId) return;
+            setTextareaHeight(Math.max(72, resizeStart.startHeight + resizeStart.startY - event.clientY));
+          }}
+          onPointerUp={(event) => {
+            if (resizeStartRef.current?.pointerId === event.pointerId) resizeStartRef.current = null;
+          }}
+          onPointerCancel={(event) => {
+            if (resizeStartRef.current?.pointerId === event.pointerId) resizeStartRef.current = null;
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+            event.preventDefault();
+            const currentHeight = textareaHeight ?? textareaRef.current?.getBoundingClientRect().height ?? 84;
+            setTextareaHeight(Math.max(72, currentHeight + (event.key === 'ArrowUp' ? 16 : -16)));
+          }}
+        />
+        <textarea
+          ref={textareaRef}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            sendMessage();
+          }}
+          className="flex-1 resize-none p-1.5 text-gray-900 dark:text-gray-100 h-full max-h-[calc(80dvh-12rem)] rounded-md focus:outline-accent/50 focus:outline-1"
+          style={textareaHeight === null ? undefined : { height: textareaHeight }}
+          placeholder="Ask me something"
+          disabled={loading || historyLoading}
+          rows={3}
+        />
+        <Button
+          onClick={sendMessage}
+          size="icon"
+          className="ml-2 text-white px-4 py-2 rounded-md disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500 dark:disabled:bg-gray-700 dark:disabled:text-gray-400 transition-colors"
+          disabled={loading || historyLoading || !input.trim()}
+        >
+          <IoSend />
+        </Button>
+      </div>
     </div>
+  );
+
+  return (
+    <Tooltip open={isLauncherHovered && !isOpen}>
+      <TooltipContent className="z-[200]">Open Chat</TooltipContent>
+      <TooltipTrigger asChild>
+        <GlassCard
+          ref={hostRef}
+          material="clear"
+          tint={isOpen ? 0.7 : 0.5}
+          optics={isOpen ? undefined : { tintColor: 'var(--chat-launcher)' }}
+          data-open={isOpen}
+          className={`glass-chat-surface relative flex flex-col overflow-hidden transition-all duration-300 ease-out origin-bottom-right ${isOpen ? '!h-[min(50rem,80dvh)] !w-[min(25rem,calc(100vw-3rem))] !rounded-xl' : '!h-14 !w-14 !rounded-[28px] cursor-pointer glass-floating-trigger'}`}
+          onMouseEnter={() => setIsLauncherHovered(true)}
+          onMouseLeave={() => setIsLauncherHovered(false)}
+          onClick={() => { if (!isOpen) setIsOpen(true); }}
+          aria-label="Open chat"
+        >
+          <div className={`absolute inset-0 flex min-h-0 flex-col transition-opacity duration-300 ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+            {panelBody}
+          </div>
+          <div className={`absolute inset-0 flex items-center justify-center transition-opacity duration-300 ${isOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+            <span className="relative z-10 inline-flex items-center justify-center text-white [&_svg]:!size-6"><IoChatboxEllipses /></span>
+          </div>
+        </GlassCard>
+      </TooltipTrigger>
+    </Tooltip>
   );
 };
 

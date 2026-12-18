@@ -47,6 +47,10 @@ export default function ThemeProvider({
 		else document.body.classList.remove("dark")
 	}, [isDark])
 	useEffect(() => {
+		document.body.classList.toggle("glass-effect-off", !glassEnabled)
+		return () => document.body.classList.remove("glass-effect-off")
+	}, [glassEnabled])
+	useEffect(() => {
 		for (const [variable, color] of Object.entries(pageColorOverrides)) {
 			document.body.style.setProperty(variable, color)
 		}

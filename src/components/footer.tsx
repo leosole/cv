@@ -1,62 +1,73 @@
+import { useState } from "react"
 import type { Links } from "@/types/cv";
-import { ArrowWithBorder, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
-import { DropdownMenuArrow } from "@radix-ui/react-dropdown-menu";
-import { Button } from "./ui/button";
-import useMenu from "@/hooks/use-menu";
+import { useMenuActions } from "@/hooks/use-menu";
 import MenuIcon from "@/svgs/menu-icon";
-import { useState, type AnimationEvent, type MouseEvent } from "react";
+import { IoClose } from "react-icons/io5";
 import Chat from "./chat/chat";
+import { GlassCard } from "@/components/liquid-glass/glass-card";
+import { followGlass } from "@/components/liquid-glass/glass-layer";
+import { useRef, useEffect } from "react";
 
 interface FooterProps {
     links: Links,
     onSkillsHighlighted: (skills: string[]) => void,
 }
+
 export default function Footer({links, onSkillsHighlighted}: FooterProps) {
-    const menuButtons = useMenu(links)
-    const [menuState, setMenuState] = useState(false)
-    const [isMenuTransitioning, setIsMenuTransitioning] = useState(false)
-    function handleOpenChange(open: boolean) {
-        setMenuState(open)
-        setIsMenuTransitioning(true)
-    }
-    function handleMenuAnimationEnd(event: AnimationEvent<HTMLDivElement>) {
-        if (
-            event.target === event.currentTarget &&
-            event.animationName === (menuState ? "menuUp" : "menuDown")
-        ) {
-            setIsMenuTransitioning(false)
-        }
-    }
-    function handleMenuClickCapture(event: MouseEvent<HTMLDivElement>) {
-        if (isMenuTransitioning) {
-            event.preventDefault()
-            event.stopPropagation()
-        }
-    }
+    const menuActions = useMenuActions(links)
+    const [chatOpen, setChatOpen] = useState(true)
+    const [menuOpen, setMenuOpen] = useState(false)
+    const menuHostRef = useRef<HTMLDivElement>(null)
+    useEffect(() => {
+        if ((menuOpen || chatOpen) && menuHostRef.current) followGlass(menuHostRef.current, 0.4)
+    }, [menuOpen, chatOpen])
+
     return (
         <div className="flex justify-end fixed right-0 bottom-0 z-100 p-6 flex-col gap-4 items-end">
             <div className="sm:hidden z-120">
-                <DropdownMenu modal={false} onOpenChange={handleOpenChange}>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="secondary" size="icon" className="glass-gradient-border glass-surface glass-button bg-transparent data-[state=open]:bg-transparent drop-shadow-lg dark:drop-shadow-lg/60 w-14 h-14 rounded-full">
-                            <MenuIcon state={menuState}/>
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                        align="center"
-                        side="top"
-                        className="border origin-[var(--transform-origin-radix-dropdown)] data-[state=open]:animate-menu-up data-[state=closed]:animate-menu-down overflow-hidden z-300"
-                        onAnimationEnd={handleMenuAnimationEnd}
-                        onClickCapture={handleMenuClickCapture}
-                    >
-                        <DropdownMenuArrow className="fill-popover" width={20} height={10} asChild>
-                            <ArrowWithBorder />
-                        </DropdownMenuArrow>	
-                        {menuButtons.map(button => <DropdownMenuItem onSelect={e => e.preventDefault()}>{button}</DropdownMenuItem>)} 
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <GlassCard
+                    ref={menuHostRef}
+                    material="clear"
+                    tint={menuOpen ? 0.7 : 0.5}
+                    optics={menuOpen ? undefined : { tintColor: 'var(--chat-launcher)' }}
+                    data-open={menuOpen}
+                    className={`glass-menu-surface relative flex flex-col overflow-hidden transition-all duration-300 ease-out origin-bottom-right ${menuOpen ? '!w-54 !h-[16rem] !rounded-3xl !p-1.5' : '!h-14 !w-14 !rounded-[28px] cursor-pointer glass-floating-trigger'}`}
+                    onClick={() => { if (!menuOpen) setMenuOpen(true); }}
+                    aria-label="Open menu"
+                >
+                    <div className={`absolute inset-0 flex flex-col transition-opacity duration-300 ${menuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+                        {menuActions.map((action) => (
+                            <button
+                                key={action.key}
+                                aria-label={action.title}
+                                aria-pressed={action.pressed}
+                                onClick={() => {
+                                    if (action.href) window.location.href = action.href
+                                    else action.onClick?.()
+                                }}
+                                className="relative flex h-10 cursor-pointer items-center gap-2.5 rounded-2xl px-3.5 font-medium whitespace-nowrap outline-none select-none hover:bg-current/10"
+                            >
+                                {action.icon}
+                                <span>{action.title}</span>
+                            </button>
+                        ))}
+                        <div className="mx-3.5 my-1 h-px shrink-0 bg-current/15" />
+                        <button
+                            onClick={() => setMenuOpen(false)}
+                            className="relative flex h-10 cursor-pointer items-center gap-2.5 rounded-2xl px-3.5 font-medium whitespace-nowrap outline-none select-none hover:bg-current/10"
+                        >
+                            <IoClose />
+                            <span>Close menu</span>
+                        </button>
+                    </div>
+                    <div className={`absolute inset-0 flex items-center justify-center transition-opacity duration-300 ${menuOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+                        <span className="relative z-10 inline-flex items-center justify-center text-white [&_svg]:!size-6">
+                            <MenuIcon state={menuOpen} />
+                        </span>
+                    </div>
+                </GlassCard>
             </div>
-            <Chat onSkillsHighlighted={onSkillsHighlighted} />
+            <Chat onSkillsHighlighted={onSkillsHighlighted} onOpenChange={setChatOpen} />
         </div>
     )
 }
