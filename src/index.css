@@ -80,6 +80,7 @@
 .glass-effect-off .glass-chat-surface,
 .glass-effect-off .glass-menu-surface {
 	background-color: var(--glass-background) !important;
+	border: 1px solid var(--border) !important;
 }
 
 .glass-effect-off [data-glass-host][data-open="false"],
@@ -224,7 +225,7 @@
 	--badge-secondary-foreground: oklch(37.801% 0.02124 145.234);
 	--button-destructive-hover: oklch(56.355% 0.15362 314.411);
 	--button-outline-hover: oklch(56.355% 0.15362 314.411);
-	--button-ghost-hover: oklch(56.355% 0.15362 314.411);
+	--button-ghost-hover: oklch(56.238% 0.15319 313.916 / 0.5);
 	--button-hover-foreground: oklch(0.21 0.006 285.885);
 	--menu-hover: oklch(56.355% 0.15362 314.411);
 	--menu-hover-foreground: oklch(0.21 0.006 285.885);
@@ -342,7 +343,7 @@
 	--badge-secondary-foreground: oklch(0.985 0 0);
 	--button-destructive-hover: oklch(35.146% 0.13902 339.083);
 	--button-outline-hover: oklch(35.146% 0.13902 339.083);
-	--button-ghost-hover: oklch(35.146% 0.13902 339.083);
+	--button-ghost-hover: oklch(35.146% 0.13902 339.083 / 0.5);
 	--button-hover-foreground: oklch(0.985 0 0);
 	--menu-hover: oklch(35.146% 0.13902 339.083);
 	--menu-hover-foreground: oklch(0.985 0 0);
