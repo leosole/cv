@@ -84,17 +84,18 @@ interface ChatProps {
 }
 
 const Chat = ({ onSkillsHighlighted, onOpenChange }: ChatProps) => {
-  const [initialConversation] = useState(readConversationState);
-  const visitorIdRef = useRef<string | null>(initialConversation.sessionId);
-  const [conversationIndex, setConversationIndex] = useState(initialConversation.conversationIndex);
+  const visitorIdRef = useRef<string | null>(null);
+  const hasInteractedRef = useRef(false);
+  const [hasRestoredConversation, setHasRestoredConversation] = useState(false);
+  const [conversationIndex, setConversationIndex] = useState(0);
   const [isOpen, setIsOpen] = useState(true);
   const [isLauncherHovered, setIsLauncherHovered] = useState(false);
   const [messages, setMessages] = useState<Message[]>([initialMessage]);
   const [input, setInput] = useState('');
   const [textareaHeight, setTextareaHeight] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
-  const [historyLoading, setHistoryLoading] = useState(Boolean(initialConversation.sessionId));
-  const [initialHistoryLoading, setInitialHistoryLoading] = useState(Boolean(initialConversation.sessionId));
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [initialHistoryLoading, setInitialHistoryLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const launcherButtonRef = useRef<HTMLButtonElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -103,6 +104,15 @@ const Chat = ({ onSkillsHighlighted, onOpenChange }: ChatProps) => {
   const { setOpenedCards } = useCardState();
   const { setTheme, setGlassEnabled, setPageColors, revertPageColors } = useTheme();
 
+  // Stored conversation state is read after hydration so the prerendered markup
+  // matches the client's first render.
+  useEffect(() => {
+    const storedConversation = readConversationState();
+    visitorIdRef.current = storedConversation.sessionId;
+    setConversationIndex(storedConversation.conversationIndex);
+    setHasRestoredConversation(true);
+  }, []);
+
   useEffect(() => {
     onOpenChange?.(isOpen);
     if (hostRef.current) followGlass(hostRef.current, 0.4);
@@ -110,6 +120,7 @@ const Chat = ({ onSkillsHighlighted, onOpenChange }: ChatProps) => {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll must re-run on new messages/loading
   useEffect(() => {
+    if (!hasInteractedRef.current) return;
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
 
@@ -118,6 +129,7 @@ const Chat = ({ onSkillsHighlighted, onOpenChange }: ChatProps) => {
   }, [isOpen]);
 
   useEffect(() => {
+    if (!hasRestoredConversation) return;
     let cancelled = false;
     const sessionId = visitorIdRef.current;
     if (!sessionId) {
@@ -126,6 +138,7 @@ const Chat = ({ onSkillsHighlighted, onOpenChange }: ChatProps) => {
     }
 
     setHistoryLoading(true);
+    setInitialHistoryLoading(true);
     getConversationHistory(sessionId, conversationIndex)
       .then((history) => {
         if (!cancelled) setMessages([initialMessage, ...history]);
@@ -144,12 +157,16 @@ const Chat = ({ onSkillsHighlighted, onOpenChange }: ChatProps) => {
     return () => {
       cancelled = true;
     };
-  }, [conversationIndex]);
+  }, [hasRestoredConversation, conversationIndex]);
 
-  const toggleOpen = () => setIsOpen((current) => !current);
+  const toggleOpen = () => {
+    hasInteractedRef.current = true;
+    setIsOpen((current) => !current);
+  };
 
   const sendMessage = async () => {
     if (!input.trim() || loading || historyLoading) return;
+    hasInteractedRef.current = true;
     const sessionId = ensureSessionId(visitorIdRef.current);
     visitorIdRef.current = sessionId;
     saveConversationIndex(conversationIndex);
@@ -332,7 +349,7 @@ const Chat = ({ onSkillsHighlighted, onOpenChange }: ChatProps) => {
         <GlassCard
           ref={hostRef}
           material="clear"
-          tint={isOpen ? 0.7 : 0.5}
+          tint={isOpen ? 0.85 : 0.5}
           optics={isOpen ? undefined : { tintColor: 'var(--chat-launcher)' }}
           data-open={isOpen}
           className={`glass-chat-surface relative flex flex-col overflow-hidden transition-all duration-300 ease-out origin-bottom-right ${isOpen ? '!h-[min(50rem,80dvh)] !w-[min(25rem,calc(100vw-3rem))] !rounded-xl' : '!h-14 !w-14 !rounded-[28px] cursor-pointer glass-floating-trigger'}`}

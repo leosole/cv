@@ -2,10 +2,9 @@ import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { useTheme } from "./use-theme"
 import { IoLogoGithub, IoLogoLinkedin } from "react-icons/io";
-import generateDocxFromJson from "@/lib/docx";
 import type { Links } from "@/types/cv";
 import { FaDownload } from "react-icons/fa6";
-import { FaWineGlassAlt } from "react-icons/fa";
+import { FaWineGlassAlt, FaUndoAlt } from "react-icons/fa";
 import { MdDarkMode, MdLightMode } from "react-icons/md";
 
 export interface MenuAction {
@@ -13,7 +12,7 @@ export interface MenuAction {
 	title: string
 	icon: ReactNode
 	href?: string
-	onClick?: () => void
+	onClick?: () => void | Promise<void>
 	pressed?: boolean
 }
 
@@ -22,9 +21,15 @@ export function useMenuActions(links: Links): MenuAction[] {
 		isDark,
 		toggleTheme,
 		glassEnabled,
-		setGlassEnabled
+		setGlassEnabled,
+		revertPageColors
 	} = useTheme()
 	const iconClass = "h-5 w-5 sm:h-4 sm:w-4"
+	// The DOCX builder is only needed on click, so it is kept out of the initial bundle.
+	async function downloadCv() {
+		const { default: generateDocxFromJson } = await import("@/lib/docx")
+		await generateDocxFromJson()
+	}
 	return [
 		{
 			key: "github",
@@ -42,7 +47,7 @@ export function useMenuActions(links: Links): MenuAction[] {
 			key: "download",
 			title: "Download CV",
 			icon: <FaDownload className={iconClass} />,
-			onClick: generateDocxFromJson
+			onClick: downloadCv
 		},
 		{
 			key: "glass-effect",
@@ -56,6 +61,12 @@ export function useMenuActions(links: Links): MenuAction[] {
 			title: "Toggle theme",
 			icon: isDark ? <MdLightMode className={iconClass} /> : <MdDarkMode color="black" className={iconClass} />,
 			onClick: toggleTheme
+		},
+		{
+			key: "revert-colors",
+			title: "Revert page colors",
+			icon: <FaUndoAlt className={iconClass} />,
+			onClick: revertPageColors
 		}
 	]
 }
@@ -83,5 +94,5 @@ export default function useMenu(links: Links) {
 			</Button>
 		)
 	)
-    return menuButtons
+	return menuButtons
 }
